@@ -1,0 +1,29 @@
+name: k-consecutive excess
+on:
+  pull_request:
+    paths:
+      - 'research/k-consecutive-excess/**'
+      - 'check_empty_arc.py'
+      - '.github/workflows/k-consecutive-excess.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: checker
+        run: |
+          python3 research/k-consecutive-excess/check_excess.py
+          python3 -O research/k-consecutive-excess/check_excess.py
+      - name: lean core
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          export PATH="$HOME/.elan/bin:$PATH"
+          lean -DwarningAsError=true research/k-consecutive-excess/ExcessCore.lean | tee excess.log
+          ! grep -nE 'sorry|admit|native_decide' research/k-consecutive-excess/ExcessCore.lean
+          grep -E "depends on axioms: \[(propext|propext, Quot.sound)\]" excess.log
